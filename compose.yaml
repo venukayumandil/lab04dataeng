@@ -1,0 +1,41 @@
+name: nyc-taxi-lab04
+services:
+  warehouse:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: nyc_taxi_lab04
+      POSTGRES_USER: lab
+      POSTGRES_PASSWORD: lab04_local
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lab -d nyc_taxi_lab04"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./sql/create_airflow_db.sql:/docker-entrypoint-initdb.d/01-airflow.sql:ro
+  airflow:
+    build:
+      context: .
+      dockerfile: airflow/Dockerfile
+    command: standalone
+    depends_on:
+      warehouse:
+        condition: service_healthy
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: "admin:admin"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://lab:lab04_local@warehouse:5432/airflow_meta
+    ports:
+      - "127.0.0.1:8085:8080"
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags:ro
+      - ./.env:/opt/lab/.env:ro
+      - rawdata:/opt/lab/data/raw
+      - airflowhome:/opt/airflow/logs
+volumes:
+  pgdata:
+  rawdata:
+  airflowhome:
